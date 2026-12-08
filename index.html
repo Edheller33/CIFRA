@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>CIFRA v2.0 — Comunicación Soberana</title><meta name="theme-color" content="#0B0F0D">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <style>
 /* ======================================================================
    CIFRA — Design tokens
@@ -558,6 +559,7 @@ async function boot(){
  document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>show(b.dataset.target));
  navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
  const s=await STORE.getIdentity();if(s){me={privHex:s.privHex,pubHex:s.pubHex};await ready();}else{show('onboarding-screen');$('signal-label').textContent='sin identidad';}}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 boot();
 
 })();
