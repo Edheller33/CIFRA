@@ -1,23 +1,32 @@
-# CIFRA — Comunicación Soberana
+CIFRA v2.0 — Comunicación Soberana
 
-Mensajería y llamadas de voz cifradas de extremo a extremo, sin número telefónico, sin correo, sin servidor propio. Tu identidad es un par de llaves que solo tú controlas.
+Mensajería de texto cifrada de extremo a extremo entre teléfonos cercanos, por Bluetooth y sin internet. Sin número telefónico, sin correo y sin servidor propio. Tu identidad es un par de llaves que solo tú controlas.
 
-🔗 **Prueba la app:** https://edheller33.github.io/CIFRA/
+🔗 Versión web (solo pruebas): https://edheller33.github.io/CIFRA/
 
-📖 **Manual de usuario:** [Leer en PDF](cifra_manual_de_usuario.pdf) — se abre directo en el navegador.
+Dos modos de uso
 
-## ¿Qué protege?
+• APK Android (modo completo): incluye el puente Bluetooth (BluetoothTransport.kt, MainActivity.kt). Es el único modo que envía y recibe sin internet. Ver GUIA.md.
+• PWA en el navegador: identidad, contactos, QR y cola local funcionan, pero un navegador no puede usar Bluetooth entre teléfonos; los mensajes solo viajan por relays cuando hay internet.
 
-El contenido de tus mensajes y llamadas viaja cifrado; solo tu contraparte puede leerlo. Los relays públicos usados para conectarse ven metadatos de enrutamiento, nunca el contenido.
+Cómo funciona
 
-## ¿Qué no cubre?
+• Llaves generadas en el teléfono; contactos agregados en persona con QR.
+• Cada mensaje va cifrado (ECDH + AES-256-GCM) y firmado (Schnorr).
+• Cola persistente: si el contacto no está en rango, el mensaje espera (🕓) y sale solo al encontrarse (✓), hasta recibir confirmación firmada (✓✓).
+• Respaldo cifrado local en .json (PBKDF2 + AES-GCM).
 
-No protege un dispositivo ya comprometido, ni oculta que estás usando CIFRA frente a alguien con acceso físico al teléfono.
+¿Qué protege?
 
-## Aviso técnico
+El contenido de los mensajes: solo el destinatario puede leerlo y cada paquete se verifica.
 
-La identidad y firma de mensajes (secp256k1/Schnorr) usan una implementación propia, verificada contra los vectores de prueba oficiales pero sin auditoría de terceros. El cifrado del contenido sí usa primitivas nativas del navegador (AES-256-GCM). Para uso cotidiano es razonable; para amenaza estatal de alto riesgo, ver la sección 8 del manual antes de depender de la app.
+¿Qué no cubre?
 
-## Licencia
+• Un dispositivo ya comprometido o desbloqueado en manos ajenas.
+• Los metadatos de proximidad: por Bluetooth se anuncia la llave pública, así que alguien cercano puede detectar que hay un dispositivo CIFRA.
+• Alcance: unos 10–50 m por salto; no hay envío instantáneo a distancia.
+• No incluye llamadas de voz ni notas de voz (v1.0 las tenía por WebRTC; v2.0 es solo texto).
 
-GPLv3 — ver [LICENSE](LICENSE). Cualquier versión modificada de CIFRA debe seguir siendo de código abierto.
+Aviso técnico
+
+La identidad y firma (secp256k1/Schnorr) usan una implementación propia verificada contra vectores BIP-340, sin auditoría de terceros. El cifrado del contenido usa primitivas nativas (AES-256-GCM). Es razonable para uso cotidiano; ante amenazas de alto riesgo, sustituir ese módulo por una librería auditada.
