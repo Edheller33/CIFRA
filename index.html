@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>CIFRA v2.0 — Comunicación Soberana</title><meta name="theme-color" content="#0B0F0D">
+<style>
+/* ======================================================================
+   CIFRA — Design tokens
+   Paleta: tintero + cobre de señal. Sistema tipográfico nativo (sin CDN,
+   requisito de operación 100% offline-capaz).
+   ====================================================================== */
+:root{
+  --ink-950:#0a0e0c;
+  --ink-900:#121712;
+  --ink-850:#171d17;
+  --ink-800:#1e251e;
+  --hairline:#28312a;
+  --paper:#e9e4d6;
+  --paper-dim:#a7ac9f;
+  --copper:#c98a4b;
+  --copper-dim:#8a5f36;
+  --teal:#4c9a96;
+  --teal-dim:#2f5f5c;
+  --brick:#c1543f;
+  --radius:14px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+  --font-ui: -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "Roboto Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  margin:0; background:var(--ink-950); color:var(--paper);
+  font-family:var(--font-ui); overflow:hidden;
+  -webkit-user-select:none; user-select:none;
+}
+input,textarea{ -webkit-user-select:text; user-select:text; }
+button{font-family:inherit;}
+
+#app{ position:fixed; inset:0; display:flex; flex-direction:column; }
+
+/* ---- franja de señal (elemento distintivo: estado de relays como pulso de radio) ---- */
+#signal-strip{
+  display:flex; align-items:center; gap:8px;
+  padding:calc(8px + var(--safe-t)) 16px 8px;
+  background:linear-gradient(180deg,var(--ink-900),var(--ink-950));
+  border-bottom:1px solid var(--hairline);
+  font-family:var(--font-mono); font-size:11px; letter-spacing:.04em;
+  color:var(--paper-dim); flex-shrink:0;
+}
+#signal-dots{ display:flex; gap:5px; }
+.dot{ width:7px; height:7px; border-radius:50%; background:var(--ink-800); transition:background .4s, box-shadow .4s; }
+.dot.live{ background:var(--copper); box-shadow:0 0 6px var(--copper); animation:pulse 2.2s ease-in-out infinite; }
+.dot.dead{ background:var(--brick); }
+@keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.35;} }
+#signal-label{ flex:1; text-align:right; text-transform:uppercase; }
+
+/* ---- pantallas ---- */
+.screen{ position:absolute; inset:0; display:none; flex-direction:column; padding-top:44px; }
+.screen.active{ display:flex; }
+.screen-scroll{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:16px 16px calc(90px + var(--safe-b)); }
+
+h1.view-title{ font-size:20px; font-weight:650; margin:0 0 4px; letter-spacing:-.01em; }
+p.view-sub{ font-size:13px; color:var(--paper-dim); margin:0 0 20px; line-height:1.5; }
+
+.card{
+  background:var(--ink-900); border:1px solid var(--hairline); border-radius:var(--radius);
+  padding:16px; margin-bottom:12px;
+}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  background:var(--copper); color:var(--ink-950); border:none; border-radius:10px;
+  padding:13px 18px; font-size:15px; font-weight:600; cursor:pointer; width:100%;
+}
+.btn:active{ opacity:.85; }
+.btn.ghost{ background:transparent; color:var(--paper); border:1px solid var(--hairline); }
+.btn.danger{ background:var(--brick); color:#fff; }
+.btn.small{ width:auto; padding:8px 14px; font-size:13px; }
+
+.mono-block{
+  font-family:var(--font-mono); font-size:12px; color:var(--copper);
+  background:var(--ink-850); border:1px solid var(--hairline); border-radius:10px;
+  padding:12px; word-break:break-all; line-height:1.6;
+  -webkit-user-select:text; user-select:text;
+}
+label.field-label{ font-size:12px; color:var(--paper-dim); display:block; margin:14px 0 6px; text-transform:uppercase; letter-spacing:.05em; }
+input.field, textarea.field{
+  width:100%; background:var(--ink-850); border:1px solid var(--hairline); color:var(--paper);
+  border-radius:10px; padding:12px; font-size:14px; font-family:var(--font-mono);
+}
+input.field:focus, textarea.field:focus{ outline:2px solid var(--teal); }
+
+/* identicon */
+canvas.identicon{ border-radius:12px; border:1px solid var(--hairline); }
+
+/* nav inferior */
+#bottom-nav{
+  display:flex; border-top:1px solid var(--hairline); background:var(--ink-900);
+  padding-bottom:var(--safe-b); flex-shrink:0;
+  position:absolute; left:0; right:0; bottom:0; z-index:10;
+}
+.nav-btn{
+  flex:1; background:none; border:none; color:var(--paper-dim); padding:11px 4px 9px;
+  display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10.5px;
+}
+.nav-btn.active{ color:var(--copper); }
+.nav-ico{ width:20px; height:20px; }
+
+/* lista de contactos / chats */
+.contact-row{
+  display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--hairline); cursor:pointer;
+}
+.contact-row:last-child{ border-bottom:none; }
+.avatar-sm{ width:40px; height:40px; border-radius:10px; flex-shrink:0; }
+.contact-meta{ flex:1; min-width:0; }
+.contact-name{ font-size:14.5px; font-weight:600; }
+.contact-sub{ font-size:12px; color:var(--paper-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.status-chip{ width:8px; height:8px; border-radius:50%; background:var(--ink-800); }
+.status-chip.online{ background:var(--teal); box-shadow:0 0 5px var(--teal); }
+
+/* chat thread */
+#thread-screen .screen-scroll{ display:flex; flex-direction:column; padding-bottom:14px; }
+.bubble{ max-width:78%; padding:10px 13px; border-radius:14px; margin-bottom:8px; font-size:14px; line-height:1.4; -webkit-user-select:text; user-select:text; }
+.bubble.out{ align-self:flex-end; background:var(--copper); color:var(--ink-950); border-bottom-right-radius:4px; }
+.bubble.in{ align-self:flex-start; background:var(--ink-800); border-bottom-left-radius:4px; }
+.bubble-time{ font-size:9.5px; opacity:.6; margin-top:3px; display:block; }
+#thread-header{
+  display:flex; align-items:center; gap:10px; padding:6px 16px 12px; border-bottom:1px solid var(--hairline);
+}
+#thread-composer{
+  display:flex; gap:8px; align-items:flex-end; padding:10px 12px calc(10px + var(--safe-b));
+  border-top:1px solid var(--hairline); background:var(--ink-900);
+}
+#thread-composer textarea{ flex:1; resize:none; max-height:90px; }
+.icon-btn{
+  width:42px; height:42px; border-radius:50%; border:none; background:var(--ink-800); color:var(--paper);
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+.icon-btn.call{ background:var(--teal); color:var(--ink-950); }
+
+/* modal de llamada */
+#call-modal{
+  position:fixed; inset:0; background:var(--ink-950); z-index:50; display:none;
+  flex-direction:column; align-items:center; justify-content:space-between;
+  padding:calc(60px + var(--safe-t)) 24px calc(50px + var(--safe-b));
+}
+#call-modal.active{ display:flex; }
+.call-id{ font-size:18px; font-weight:650; margin-top:14px; }
+.call-state{ font-family:var(--font-mono); font-size:12.5px; color:var(--teal); text-transform:uppercase; letter-spacing:.06em; margin-top:6px; }
+.call-controls{ display:flex; gap:22px; }
+.call-round{ width:64px; height:64px; border-radius:50%; border:none; display:flex; align-items:center; justify-content:center; }
+.call-round.mute{ background:var(--ink-800); color:var(--paper); }
+.call-round.mute.active{ background:var(--copper); color:var(--ink-950); }
+.call-round.hangup{ background:var(--brick); color:#fff; width:72px; height:72px; }
+
+/* toast */
+#toast{
+  position:fixed; left:50%; bottom:calc(96px + var(--safe-b)); transform:translateX(-50%) translateY(20px);
+  background:var(--ink-800); border:1px solid var(--hairline); color:var(--paper); font-size:13px;
+  padding:10px 16px; border-radius:10px; opacity:0; pointer-events:none; transition:.25s; z-index:80;
+}
+#toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+.empty-state{ text-align:center; padding:60px 20px; color:var(--paper-dim); }
+.empty-state svg{ opacity:.5; margin-bottom:14px; }
+
+::-webkit-scrollbar{ width:0; }
+.status-chip[data-state="live"]{background:var(--teal)}
+.status-chip[data-state="dead"]{background:var(--brick)}
+[hidden]{display:none!important}
+.card{border-radius:20px}
+.btn:active,.icon-btn:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--copper)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.small{font-size:12.5px;color:var(--paper-dim);line-height:1.6;margin:8px 0 0}
+.screen{padding-top:44px}
+</style></head><body>
+<div id="app">
+ <div id="signal-strip"><span>CIFRA v2</span><div id="signal-dots"></div><span id="signal-label">iniciando…</span></div>
+ <section class="screen" id="onboarding-screen"><div class="screen-scroll">
+  <h1 class="view-title">Bienvenido a CIFRA</h1>
+  <p class="view-sub">Mensajes cifrados de extremo a extremo entre teléfonos cercanos, por Bluetooth y sin internet. Sin número, sin correo, sin servidor propio.</p>
+  <div class="card"><strong style="font-size:13px">Alcance real</strong><p class="small">Dos teléfonos se hablan directo solo dentro de unos 10–50 m (más en campo abierto, menos entre muros). Si no están cerca, el mensaje queda guardado en este teléfono y se entrega cuando vuelvan a coincidir (o cuando haya Wi-Fi/internet). No hay llamadas de voz ni envíos instantáneos a distancia.</p></div>
+  <div class="card"><strong style="font-size:13px">Qué protege y qué no</strong><p class="small">Protege el contenido: solo el destinatario lo descifra, y cada paquete va firmado. No oculta que un dispositivo CIFRA está cerca (anuncia su llave pública por Bluetooth) ni protege un teléfono desbloqueado en manos ajenas. La llave privada nunca sale del teléfono, salvo en el respaldo que tú cifres con tu frase.</p></div>
+  <button class="btn" id="btn-gen" style="margin-top:8px">Generar mi identidad</button>
+  <div class="card" style="margin-top:18px"><strong>Restaurar respaldo</strong>
+   <input class="field" type="password" id="restore-pass" placeholder="Frase del respaldo"><input class="field" type="file" id="input-restore" accept=".json" style="margin-top:8px"></div>
+ </div></section>
+ <section class="screen" id="identity-screen"><div class="screen-scroll">
+  <h1 class="view-title">Tu identidad</h1><p class="view-sub">Que tu contacto escanee este QR en persona. Nunca compartas la llave privada.</p>
+  <div class="card" style="text-align:center"><canvas id="qr" style="width:220px;height:220px;image-rendering:pixelated;background:#fff;border-radius:8px"></canvas>
+   <div style="display:flex;gap:12px;align-items:center;margin-top:12px"><canvas class="identicon" id="my-identicon" width="56" height="56"></canvas><div class="mono-block" id="my-pubkey" style="flex:1;font-size:10.5px;text-align:left">—</div></div></div>
+  <button class="btn ghost" id="btn-copy">Copiar llave pública</button>
+  <div class="card" style="margin-top:14px"><strong>Respaldo cifrado (.json)</strong><input class="field" type="password" id="backup-pass" placeholder="Frase de 12+ caracteres" autocomplete="new-password"><button class="btn small" id="btn-backup" style="margin-top:10px">Descargar respaldo</button></div>
+  <div class="card"><strong style="color:var(--brick);font-size:13px">Zona de riesgo</strong><p class="small">Borra identidad, contactos y mensajes de este teléfono.</p><button class="btn danger small" id="btn-wipe">Borrar todo</button></div>
+ </div></section>
+ <section class="screen" id="chats-screen"><div class="screen-scroll">
+  <h1 class="view-title">Radar</h1><p class="view-sub">Contactos y dispositivos CIFRA detectados por Bluetooth.</p>
+  <div id="contact-list"></div>
+  <div class="card" style="margin-top:14px"><label class="field-label" style="margin-top:0">Agregar contacto</label>
+   <button class="btn" id="btn-scan">Escanear QR</button><video id="vid" playsinline muted hidden style="width:100%;border-radius:10px;margin-top:10px"></video>
+   <input class="field" id="add-pub" placeholder="o pega la llave pública (64 hex)" style="margin-top:10px" autocapitalize="off" autocomplete="off">
+   <input class="field" id="add-alias" placeholder="Alias (solo local)" style="margin-top:8px">
+   <button class="btn ghost small" id="btn-add" style="margin-top:10px;width:100%">Agregar</button></div>
+ </div></section>
+ <section class="screen" id="thread-screen">
+  <div id="thread-header"><button class="icon-btn" id="btn-back" aria-label="Volver">‹</button><canvas class="identicon" id="th-icon" width="36" height="36" style="width:36px;height:36px"></canvas>
+   <div style="flex:1;min-width:0"><div id="th-name" style="font-size:14.5px;font-weight:650"></div><div id="th-status" style="font-size:11.5px;color:var(--paper-dim)"></div></div></div>
+  <div class="screen-scroll" id="th-msgs" style="padding-top:14px"></div>
+  <div id="thread-composer"><textarea class="field" id="input-message" rows="1" placeholder="Mensaje cifrado…"></textarea><button class="icon-btn" id="btn-send" style="background:var(--copper);color:var(--ink-950)" aria-label="Enviar">➤</button></div>
+ </section>
+ <div id="bottom-nav"><button class="nav-btn" data-target="chats-screen">Radar</button><button class="nav-btn" data-target="identity-screen">Identidad</button></div>
+</div><div id="toast"></div>
+<script>
+(function(){
+"use strict";
+/* CIFRA v2.0 · marco PASEF v1.0 STABLE (sin modificar). STORE y CRYPTO provienen de v1.0 (ver nota de auditoría en CRYPTO). */
+const STORE = (function(){
+  let dbPromise = null;
+  function open(){
+    if(dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open('cifra-db', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if(!db.objectStoreNames.contains('identity')) db.createObjectStore('identity', { keyPath: 'id' });
+        if(!db.objectStoreNames.contains('contacts')) db.createObjectStore('contacts', { keyPath: 'pubkey' });
+        if(!db.objectStoreNames.contains('messages')) {
+          const ms = db.createObjectStore('messages', { keyPath: 'id' });
+          ms.createIndex('byPeer', 'peer', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbPromise;
+  }
+  async function tx(storeName, mode, fn){
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(storeName, mode);
+      const store = t.objectStore(storeName);
+      const result = fn(store);
+      t.oncomplete = () => resolve(result);
+      t.onerror = () => reject(t.error);
+    });
+  }
+  return {
+    async putIdentity(obj){ return tx('identity','readwrite', s => s.put(obj)); },
+    async getIdentity(){
+      const db = await open();
+      return new Promise((resolve) => {
+        const r = db.transaction('identity','readonly').objectStore('identity').get('me');
+        r.onsuccess = () => resolve(r.result || null);
+        r.onerror = () => resolve(null);
+      });
+    },
+    async putContact(c){ return tx('contacts','readwrite', s => s.put(c)); },
+    async allContacts(){
+      const db = await open();
+      return new Promise((resolve) => {
+        const out = [];
+        const r = db.transaction('contacts','readonly').objectStore('contacts').openCursor();
+        r.onsuccess = (e) => { const c = e.target.result; if(c){ out.push(c.value); c.continue(); } else resolve(out); };
+        r.onerror = () => resolve(out);
+      });
+    },
+    async putMessage(m){ return tx('messages','readwrite', s => s.put(m)); },
+    async messagesForPeer(peer){
+      const db = await open();
+      return new Promise((resolve) => {
+        const out = [];
+        const idx = db.transaction('messages','readonly').objectStore('messages').index('byPeer');
+        const r = idx.openCursor(IDBKeyRange.only(peer));
+        r.onsuccess = (e) => { const c = e.target.result; if(c){ out.push(c.value); c.continue(); } else { out.sort((a,b)=>a.ts-b.ts); resolve(out); } };
+        r.onerror = () => resolve(out);
+      });
+    },
+    async all(name){
+      const db = await open();
+      return new Promise((res,rej) => { const q = db.transaction(name).objectStore(name).getAll(); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); });
+    },
+    async wipeAll(){
+      const db = await open();
+      return new Promise((resolve) => {
+        const t = db.transaction(['identity','contacts','messages'],'readwrite');
+        t.objectStore('identity').clear();
+        t.objectStore('contacts').clear();
+        t.objectStore('messages').clear();
+        t.oncomplete = () => resolve();
+      });
+    }
+  };
+})();
+const CRYPTO = (function(){
+  const P = (1n<<256n) - (1n<<32n) - 977n;
+  const N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+  const Gx = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
+  const Gy = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
+  const G = [Gx, Gy];
+
+  function mod(a,m){ const r = a % m; return r >= 0n ? r : r + m; }
+  function egcd(a,b){ if(b===0n) return [a,1n,0n]; const [g,x1,y1] = egcd(b, a % b); return [g, y1, x1 - (a/b)*y1]; }
+  function modinv(a,m){ a = mod(a,m); const [,x] = egcd(a,m); return mod(x,m); }
+  function modpow(base, exp, m){ let r=1n; base=mod(base,m); while(exp>0n){ if(exp&1n) r=mod(r*base,m); exp>>=1n; base=mod(base*base,m);} return r; }
+  function isInf(pt){ return pt === null; }
+  function pointAdd(A,B){
+    if(isInf(A)) return B; if(isInf(B)) return A;
+    const [x1,y1]=A, [x2,y2]=B;
+    if(x1===x2 && mod(y1+y2,P)===0n) return null;
+    let m2;
+    if(x1===x2 && y1===y2) m2 = mod((3n*x1*x1) * modinv(2n*y1,P), P);
+    else m2 = mod((y2-y1) * modinv(x2-x1,P), P);
+    const x3 = mod(m2*m2 - x1 - x2, P);
+    const y3 = mod(m2*(x1-x3) - y1, P);
+    return [x3,y3];
+  }
+  function scalarMul(k, pt){
+    let R = null, addend = pt, kk = mod(k, N);
+    while(kk > 0n){ if(kk & 1n) R = pointAdd(R, addend); addend = pointAdd(addend, addend); kk >>= 1n; }
+    return R;
+  }
+  function liftX(x){
+    if(x >= P) return null;
+    const ySq = mod(x*x*x + 7n, P);
+    let y = modpow(ySq, (P+1n)/4n, P);
+    if(mod(y*y,P) !== ySq) return null;
+    if(y % 2n !== 0n) y = P - y;
+    return [x,y];
+  }
+
+  function bnToBuf(bn, len=32){
+    let hex = bn.toString(16);
+    if(hex.length % 2) hex = '0'+hex;
+    hex = hex.padStart(len*2,'0');
+    const out = new Uint8Array(len);
+    for(let i=0;i<len;i++) out[i] = parseInt(hex.substr(i*2,2),16);
+    return out;
+  }
+  function bufToBn(buf){
+    let hex = '';
+    for(const b of buf) hex += b.toString(16).padStart(2,'0');
+    return BigInt('0x'+hex);
+  }
+  function bufToHex(buf){ return Array.from(buf).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+  function hexToBuf(hex){ const out = new Uint8Array(hex.length/2); for(let i=0;i<out.length;i++) out[i]=parseInt(hex.substr(i*2,2),16); return out; }
+  function concatBufs(...arrs){ const len = arrs.reduce((a,b)=>a+b.length,0); const out = new Uint8Array(len); let o=0; for(const a of arrs){ out.set(a,o); o+=a.length; } return out; }
+
+  async function sha256(...bufs){
+    const data = concatBufs(...bufs);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return new Uint8Array(digest);
+  }
+  const taggedHashCache = new Map();
+  async function taggedHash(tag, ...bufs){
+    let tagHash = taggedHashCache.get(tag);
+    if(!tagHash){ tagHash = await sha256(new TextEncoder().encode(tag)); taggedHashCache.set(tag, tagHash); }
+    return sha256(tagHash, tagHash, ...bufs);
+  }
+
+  function randomBytes(n){ const b = new Uint8Array(n); crypto.getRandomValues(b); return b; }
+
+  async function generateKeypair(){
+    let d;
+    do { d = mod(bufToBn(randomBytes(32)), N); } while(d === 0n);
+    const pub = scalarMul(d, G);
+    return { privHex: bufToHex(bnToBuf(d)), pubHex: bufToHex(bnToBuf(pub[0])) };
+  }
+
+  async function schnorrSign(msgBuf, privHex){
+    let d = mod(bufToBn(hexToBuf(privHex)), N);
+    const Ppt = scalarMul(d, G);
+    if(Ppt[1] % 2n !== 0n) d = N - d;
+    const dBuf = bnToBuf(d);
+    const auxHash = await taggedHash('BIP0340/aux', randomBytes(32));
+    const t = new Uint8Array(32);
+    for(let i=0;i<32;i++) t[i] = dBuf[i] ^ auxHash[i];
+    const pxBuf = bnToBuf(Ppt[0]);
+    const kHash = await taggedHash('BIP0340/nonce', t, pxBuf, msgBuf);
+    let k = mod(bufToBn(kHash), N);
+    if(k === 0n) throw new Error('nonce inválido, reintentar');
+    const R = scalarMul(k, G);
+    if(R[1] % 2n !== 0n) k = N - k;
+    const rxBuf = bnToBuf(R[0]);
+    const eHash = await taggedHash('BIP0340/challenge', rxBuf, pxBuf, msgBuf);
+    const e = mod(bufToBn(eHash), N);
+    const sig = mod(k + e*d, N);
+    return bufToHex(concatBufs(rxBuf, bnToBuf(sig)));
+  }
+
+  async function schnorrVerify(msgBuf, sigHex, pubHex){
+    try{
+      const sigBuf = hexToBuf(sigHex);
+      const rx = bufToBn(sigBuf.slice(0,32));
+      const s = bufToBn(sigBuf.slice(32,64));
+      const px = bufToBn(hexToBuf(pubHex));
+      if(rx >= P || s >= N) return false;
+      const Ppt = liftX(px);
+      if(!Ppt) return false;
+      const eHash = await taggedHash('BIP0340/challenge', bnToBuf(rx), bnToBuf(px), msgBuf);
+      const e = mod(bufToBn(eHash), N);
+      const sG = scalarMul(s, G);
+      const eP = scalarMul(mod(N-e,N), Ppt);
+      const R = pointAdd(sG, eP);
+      if(!R || R[1] % 2n !== 0n) return false;
+      return R[0] === rx;
+    } catch(e){ return false; }
+  }
+
+  // Serialización de evento Nostr per NIP-01 (id = sha256 de este arreglo)
+  async function eventId(ev){
+    const arr = [0, ev.pubkey, ev.created_at, ev.kind, ev.tags, ev.content];
+    const bytes = new TextEncoder().encode(JSON.stringify(arr));
+    return bufToHex(await sha256(bytes));
+  }
+
+  async function signEvent(ev, privHex){
+    ev.id = await eventId(ev);
+    ev.sig = await schnorrSign(hexToBuf(ev.id), privHex);
+    return ev;
+  }
+
+  // ECDH sobre secp256k1 (privkey propio x pubkey-x-only ajena) + HKDF + AES-256-GCM
+  async function deriveSharedKey(myPrivHex, theirPubHex){
+    const d = mod(bufToBn(hexToBuf(myPrivHex)), N);
+    const theirPt = liftX(bufToBn(hexToBuf(theirPubHex)));
+    if(!theirPt) throw new Error('llave pública de contraparte inválida');
+    const shared = scalarMul(d, theirPt);
+    const sharedXBytes = bnToBuf(shared[0]);
+    const hkdfKey = await crypto.subtle.importKey('raw', sharedXBytes, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name:'HKDF', hash:'SHA-256', salt: new TextEncoder().encode('cifra-envelope-v1'), info: new TextEncoder().encode('message-key') },
+      hkdfKey, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']
+    );
+  }
+
+  async function encryptPayload(myPrivHex, theirPubHex, plainObj){
+    const key = await deriveSharedKey(myPrivHex, theirPubHex);
+    const iv = randomBytes(12);
+    const data = new TextEncoder().encode(JSON.stringify(plainObj));
+    const cipher = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, data);
+    return bufToHex(iv) + ':' + bufToHex(new Uint8Array(cipher));
+  }
+
+  async function decryptPayload(myPrivHex, theirPubHex, envelope){
+    const [ivHex, cHex] = envelope.split(':');
+    const key = await deriveSharedKey(myPrivHex, theirPubHex);
+    const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv: hexToBuf(ivHex) }, key, hexToBuf(cHex));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  return { generateKeypair, signEvent, schnorrVerify, encryptPayload, decryptPayload, eventId, sha256, bufToHex, hexToBuf };
+})();
+function qrMatrix(text){ // QR v4-L, modo byte, máscara 0 (hasta 78 bytes)
+ const data=[...new TextEncoder().encode(text)]; if(data.length>78) throw new Error('QR: texto largo');
+ const bits=[],put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push((v>>i)&1)};
+ put(4,4);put(data.length,8);data.forEach(b=>put(b,8));put(0,Math.min(4,640-bits.length));while(bits.length%8)bits.push(0);
+ const cw=[];for(let i=0;i<bits.length;i+=8)cw.push(parseInt(bits.slice(i,i+8).join(''),2));
+ for(let p=0;cw.length<80;p++)cw.push(p%2?17:236);
+ const exp=[],log=[];let x=1;for(let i=0;i<255;i++){exp[i]=x;log[x]=i;x<<=1;if(x&256)x^=0x11d;}for(let i=255;i<512;i++)exp[i]=exp[i-255];
+ const mul=(a,b)=>a&&b?exp[log[a]+log[b]]:0;
+ let g=[1];for(let i=0;i<20;i++){const n=Array(g.length+1).fill(0);g.forEach((c,j)=>{n[j]^=c;n[j+1]^=mul(c,exp[i]);});g=n;}
+ const ec=Array(20).fill(0);cw.forEach(b=>{const f=b^ec[0];ec.shift();ec.push(0);if(f)for(let j=0;j<20;j++)ec[j]^=mul(g[j+1],f);});
+ const all=cw.concat(ec),S=33,M=[...Array(S)].map(()=>Array(S).fill(0)),R=M.map(r=>r.slice());
+ const set=(r,c,v)=>{if(r>=0&&c>=0&&r<S&&c<S){M[r][c]=v;R[r][c]=1;}};
+ const fnd=(r,c)=>{for(let i=-1;i<=7;i++)for(let j=-1;j<=7;j++){const inside=i>=0&&j>=0&&i<=6&&j<=6;set(r+i,c+j,inside&&Math.max(Math.abs(i-3),Math.abs(j-3))!==2?1:0);}};
+ fnd(0,0);fnd(0,S-7);fnd(S-7,0);
+ for(let i=8;i<=S-9;i++){set(6,i,i%2?0:1);set(i,6,i%2?0:1);}
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)set(26+i,26+j,Math.max(Math.abs(i),Math.abs(j))!==1?1:0);
+ const F=0x77c4,fb=i=>(F>>i)&1;
+ for(let i=0;i<6;i++)set(i,8,fb(i));set(7,8,fb(6));set(8,8,fb(7));set(8,7,fb(8));for(let i=9;i<15;i++)set(8,14-i,fb(i));
+ for(let i=0;i<8;i++)set(8,S-1-i,fb(i));for(let i=8;i<15;i++)set(S-15+i,8,fb(i));set(S-8,8,1);
+ const db=[];all.forEach(b=>{for(let i=7;i>=0;i--)db.push((b>>i)&1)});let bi=0,up=true;
+ for(let c=S-1;c>0;c-=2){if(c===6)c--;for(let k=0;k<S;k++){const r=up?S-1-k:k;for(let j=0;j<2;j++){const cc=c-j;if(!R[r][cc]){let v=bi<db.length?db[bi++]:0;if((r+cc)%2===0)v^=1;M[r][cc]=v;}}}up=!up;}
+ return M;
+}
+
+const $=id=>document.getElementById(id),native=window.CifraNative||null;
+const KIND=4444,KACK=4445,RELAYS=['wss://relay.damus.io','wss://nos.lol'];
+let me=null,cur=null,tt,socks=[],relayLive=false;const contacts=new Map(),near=new Set(),seen=new Set();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hex=CRYPTO.bufToHex,bin=CRYPTO.hexToBuf,isPub=p=>/^[0-9a-f]{64}$/.test(p);
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2600);}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.target===id));$('bottom-nav').hidden=(id==='onboarding-screen'||id==='thread-screen');}
+function strip(){let l,c='dead';if(native&&near.size){l='Bluetooth cercano (sin red)';c='live';}else if(relayLive){l='Wi-Fi / relays activos';c='live';}else l=native?'Modo offline (en cola local)':'Offline · sin puente nativo';
+ $('signal-label').textContent=l;$('signal-dots').innerHTML='<div class="dot '+c+'"></div>';if(cur)thStatus();}
+function idicon(cv,pub){const h=bin(pub),x=cv.getContext('2d'),w=cv.width,s=w/5;x.fillStyle='#171d17';x.fillRect(0,0,w,w);x.fillStyle='hsl('+Math.round(h[0]*1.4)+',50%,55%)';
+ for(let y=0;y<5;y++)for(let i=0;i<3;i++)if(h[1+y*3+i]&1){x.fillRect(i*s,y*s,s,s);x.fillRect((4-i)*s,y*s,s,s);}}
+function drawQR(cv,text){const M=qrMatrix(text),n=M.length+8;cv.width=cv.height=n*6;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,n*6,n*6);x.fillStyle='#000';
+ M.forEach((r,i)=>r.forEach((v,j)=>{if(v)x.fillRect((j+4)*6,(i+4)*6,6,6);}));}
+/* ---- transporte: Bluetooth (puente nativo) primero, Wi-Fi/relays después ---- */
+function relayPub(ev){let ok=false;socks.forEach(w=>{if(w.readyState===1){w.send(JSON.stringify(['EVENT',ev]));ok=true;}});return ok;}
+function tx(pub,ev){let ok=false;if(native&&near.has(pub))try{ok=native.sendTo(pub,JSON.stringify(ev));}catch(e){}if(!ok&&relayLive)ok=relayPub(ev);return ok;}
+function relayInit(){if(!me||!navigator.onLine||socks.length)return;RELAYS.forEach(u=>{try{const w=new WebSocket(u);
+ w.onopen=()=>{w.send(JSON.stringify(['REQ','c'+Math.random().toString(36).slice(2),{kinds:[KIND,KACK],'#p':[me.pubHex],since:Math.floor(Date.now()/1000)-604800}]));relayLive=true;strip();flush();};
+ w.onmessage=m=>{try{const d=JSON.parse(m.data);if(d[0]==='EVENT')onEvent(d[2]);}catch(e){}};
+ w.onclose=w.onerror=()=>{socks=socks.filter(s=>s!==w);relayLive=socks.some(s=>s.readyState===1);strip();setTimeout(relayInit,20000);};socks.push(w);}catch(e){}});}
+/* ---- mensajería: cola persistente store-and-forward ---- */
+async function tryOut(m){if(tx(m.peer,m.ev)&&m.st==='q'){m.st='s';await STORE.putMessage(m);if(cur===m.peer)renderThread();}}
+async function flush(){if(!me)return;for(const m of await STORE.all('messages'))if(m.dir==='out'&&m.st!=='a')await tryOut(m);}
+async function sendMsg(){const t=$('input-message').value.trim();if(!t||!cur)return;$('input-message').value='';
+ const ev={pubkey:me.pubHex,created_at:Math.floor(Date.now()/1000),kind:KIND,tags:[['p',cur]],content:await CRYPTO.encryptPayload(me.privHex,cur,{t})};
+ await CRYPTO.signEvent(ev,me.privHex);const m={id:ev.id,peer:cur,dir:'out',text:t,ts:Date.now(),st:'q',ev};
+ await STORE.putMessage(m);await renderThread();tryOut(m);}
+async function onEvent(ev){try{
+ if(!me||!ev||typeof ev.sig!=='string'||!Array.isArray(ev.tags)||!ev.tags.some(t=>t[0]==='p'&&t[1]===me.pubHex)||!contacts.has(ev.pubkey))return;
+ if(await CRYPTO.eventId(ev)!==ev.id||!await CRYPTO.schnorrVerify(bin(ev.id),ev.sig,ev.pubkey))return;
+ const all=await STORE.all('messages');
+ if(ev.kind===KACK){const id=(ev.tags.find(t=>t[0]==='e')||[])[1],m=all.find(x=>x.id===id&&x.dir==='out');if(m&&m.st!=='a'){m.st='a';await STORE.putMessage(m);if(cur===m.peer)renderThread();}return;}
+ if(ev.kind!==KIND)return;
+ if(!all.some(x=>x.id===ev.id)){const p=await CRYPTO.decryptPayload(me.privHex,ev.pubkey,ev.content);
+  await STORE.putMessage({id:ev.id,peer:ev.pubkey,dir:'in',text:String(p.t).slice(0,2000),ts:Date.now(),st:'a'});if(cur===ev.pubkey)renderThread();else toast('Mensaje nuevo');renderRadar();}
+ const ack={pubkey:me.pubHex,created_at:Math.floor(Date.now()/1000),kind:KACK,tags:[['p',ev.pubkey],['e',ev.id]],content:''};
+ await CRYPTO.signEvent(ack,me.privHex);tx(ev.pubkey,ack);}catch(e){}}
+window.CifraBT={onSeen(p){if(isPub(p)){seen.add(p);renderRadar();}},onLost(p){seen.delete(p);near.delete(p);strip();renderRadar();},
+ onPeer(p,up){if(!isPub(p))return;up?near.add(p):near.delete(p);strip();renderRadar();if(up)flush();},onFrame(s){try{if(s.length<=16384)onEvent(JSON.parse(s));}catch(e){}}};
+/* ---- UI ---- */
+const mark={q:'🕓',s:'✓',a:'✓✓'};
+function thStatus(){$('th-status').textContent=near.has(cur)?'Bluetooth directo':relayLive?'Por Wi-Fi / relays':'Sin enlace · en cola local';}
+async function renderThread(){const box=$('th-msgs');box.innerHTML='';for(const m of await STORE.messagesForPeer(cur)){const b=document.createElement('div');b.className='bubble '+(m.dir==='out'?'out':'in');
+ b.innerHTML=esc(m.text)+'<span class="bubble-time">'+new Date(m.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+(m.dir==='out'?' '+mark[m.st]:'')+'</span>';box.appendChild(b);}box.scrollTop=box.scrollHeight;}
+function openThread(p){cur=p;const c=contacts.get(p);$('th-name').textContent=c.alias||p.slice(0,8);idicon($('th-icon'),p);thStatus();show('thread-screen');renderThread();}
+function renderRadar(){const box=$('contact-list');box.innerHTML='';const rows=[...contacts.values()].map(c=>({p:c.pubkey,n:c.alias||c.pubkey.slice(0,8),k:1}));
+ seen.forEach(p=>{if(!contacts.has(p))rows.push({p,n:'CIFRA '+p.slice(0,8),k:0});});
+ if(!rows.length){box.innerHTML='<div class="empty-state">Aún no hay contactos ni dispositivos cercanos.</div>';return;}
+ rows.forEach(r=>{const d=document.createElement('div');d.className='contact-row';const cv=document.createElement('canvas');cv.width=cv.height=40;cv.className='avatar-sm identicon';idicon(cv,r.p);
+  const mt=document.createElement('div');mt.className='contact-meta';mt.innerHTML='<div class="contact-name">'+esc(r.n)+'</div><div class="contact-sub">'+(near.has(r.p)?'En rango · Bluetooth':seen.has(r.p)?'Detectado':'Fuera de rango')+'</div>';
+  d.append(cv,mt);if(r.k){const s=document.createElement('div');s.className='status-chip'+(near.has(r.p)?' online':'');d.append(s);d.onclick=()=>openThread(r.p);}
+  else{const b=document.createElement('button');b.className='btn small';b.textContent='Agregar';b.onclick=()=>addContact(r.p,'');d.append(b);}box.appendChild(d);});}
+function syncNative(){try{native&&native.setContacts(JSON.stringify([...contacts.keys()]));}catch(e){}}
+async function addContact(raw,alias){let p=String(raw).trim().toLowerCase().replace(/^cifra:/,'');if(!isPub(p))return toast('Llave inválida (64 hex)');if(me&&p===me.pubHex)return toast('Esa es tu propia llave');
+ const c={pubkey:p,alias:alias||''};await STORE.putContact(c);contacts.set(p,c);syncNative();renderRadar();toast('Contacto agregado');}
+async function scan(){if(!('BarcodeDetector' in window))return toast('Escáner no disponible: pega la llave');
+ try{const v=$('vid'),st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=st;v.hidden=false;await v.play();const bd=new BarcodeDetector({formats:['qr_code']});
+  const t=setInterval(async()=>{const r=await bd.detect(v).catch(()=>[]);if(r[0]){clearInterval(t);st.getTracks().forEach(x=>x.stop());v.hidden=true;addContact(r[0].rawValue,$('add-alias').value.trim());}},400);}catch(e){toast('Sin permiso de cámara');}}
+function drawIdentity(){$('my-pubkey').textContent=me.pubHex;idicon($('my-identicon'),me.pubHex);drawQR($('qr'),'cifra:'+me.pubHex);}
+async function passKey(pw,salt){const b=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function exportBackup(){const pw=$('backup-pass').value;if(pw.length<12)return toast('Usa 12 caracteres o más');
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const d={identity:me,contacts:await STORE.all('contacts'),messages:await STORE.all('messages')};
+ const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv},await passKey(pw,salt),new TextEncoder().encode(JSON.stringify(d)));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:2,salt:hex(salt),iv:hex(iv),data:hex(new Uint8Array(enc))})]));a.download='cifra-respaldo.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('backup-pass').value='';}
+async function importBackup(f){try{const j=JSON.parse(await f.text()),pw=$('restore-pass').value;
+ const d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(j.iv)},await passKey(pw,bin(j.salt)),bin(j.data))));
+ for(const c of d.contacts)await STORE.putContact(c);for(const m of d.messages)await STORE.putMessage(m);await STORE.putIdentity({id:'me',privHex:d.identity.privHex,pubHex:d.identity.pubHex});location.reload();}
+ catch(e){toast('Frase incorrecta o archivo dañado');}}
+async function ready(){(await STORE.allContacts()).forEach(c=>contacts.set(c.pubkey,c));drawIdentity();renderRadar();syncNative();
+ try{native&&native.start(me.pubHex);}catch(e){}relayInit();strip();setInterval(flush,20000);addEventListener('online',relayInit);show('chats-screen');}
+async function boot(){
+ $('btn-gen').onclick=async()=>{const k=await CRYPTO.generateKeypair();me={privHex:k.privHex,pubHex:k.pubHex};await STORE.putIdentity({id:'me',...me});await ready();show('identity-screen');};
+ $('btn-copy').onclick=()=>navigator.clipboard.writeText(me.pubHex).then(()=>toast('Llave copiada'));
+ $('btn-wipe').onclick=async()=>{if(confirm('Se borrará todo en este teléfono. ¿Continuar?')){try{native&&native.stop();}catch(e){}await STORE.wipeAll();location.reload();}};
+ $('btn-add').onclick=()=>{addContact($('add-pub').value,$('add-alias').value.trim());$('add-pub').value='';$('add-alias').value='';};
+ $('btn-scan').onclick=scan;$('btn-back').onclick=()=>{cur=null;show('chats-screen');renderRadar();};$('btn-send').onclick=sendMsg;
+ $('input-message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();}});
+ $('btn-backup').onclick=exportBackup;$('input-restore').onchange=e=>e.target.files[0]&&importBackup(e.target.files[0]);
+ document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>show(b.dataset.target));
+ navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
+ const s=await STORE.getIdentity();if(s){me={privHex:s.privHex,pubHex:s.pubHex};await ready();}else{show('onboarding-screen');$('signal-label').textContent='sin identidad';}}
+boot();
+
+})();
+</script></body></html>
